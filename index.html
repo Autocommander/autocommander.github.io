@@ -1089,6 +1089,7 @@ body.tut #fieldNote .nt-ok{display:block;margin:10px 0 0 auto;pointer-events:aut
 body.tut #fieldNote:not(.on) .nt-ok{pointer-events:none}
 /* highlighted words in briefings */
 #brief .tut-k{font-weight:800}
+#brief .pt-hl{font-weight:800;color:var(--bf-acc,#e8c56a)}   /* playtest notice: highlighted words */
 #brief .tut-leg{background:linear-gradient(90deg,#ff3b2f,#ff8a1e 45%,#ffd23f);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;letter-spacing:.04em}
 #brief .tut-tag{display:inline-block;padding:0 .4em;font-size:.82em;letter-spacing:.08em;text-transform:uppercase;color:#cfe6ff;border:1px solid #5fb4ff;background:rgba(95,180,255,.14)}
 #brief .tut-fog{color:#b8c4cf}
@@ -9186,7 +9187,7 @@ async function tutRound2(){const P=TUT_PLAN[2],cells=P.add.map(a=>[a[1],a[2]]);T
   await say('cora_r2_15');
   await tutBattle(2,{during:async()=>{await tutUntil(()=>phase==='battle');
     await tutUntil(()=>phase!=='battle'||entities.some(e=>e.team===1&&e.type==='shredder'&&e.shotN>0));if(phase==='battle')await say('rifle_r2_01');}});
-  await tutWait(1800);await sayAll('cora_r2_16','rifle2_r2_01');await tutNext();}
+  await tutWait(1800);tutHl([{sel:'#hp0',up:'.hp'}]);tutFlash('#hp0','.hp');await say('cora_r2_16');tutHl([]);await say('rifle2_r2_01');await tutNext();}   // our HP marked with CORA's 25% line (owner 2026-12-06)
 
 async function tutRound3(){const P=TUT_PLAN[3];TUT.step='round 3';
   await tutWait(400);tutUnlockFx('#intelBtn');
@@ -9197,7 +9198,8 @@ async function tutRound3(){const P=TUT_PLAN[3];TUT.step='round 3';
   // the player closes the Intel tab before CORA moves on to the Shredders (owner 2026-12-04); it closes by itself if left a while
   say('cora_r3_02b').catch(()=>{});{const t0=performance.now();tutHl([{sel:'#intelBtn'}]);await tutUntil(()=>!intelOpen||performance.now()-t0>12000/TUT.speed);tutHl([]);if(intelOpen)toggleIntel(false);}
   await tutUntil(()=>!TUT.talking);hideNote();
-  await sayAll('cora_r3_03','rifle2_r3_01');
+  {const sm=entities.filter(e=>e.team===1&&e.alive&&e.type==='shredder');tutHl(sm.map(e=>({world:[e.x,e.z,CELL*1.15],arrow:false})));}   // the Shredders marked as CORA names them (owner 2026-12-06)
+  await say('cora_r3_03');tutHl([]);await say('rifle2_r3_01');
   await brief('damage');
   if(bases[0].factory)bases[0].factory.state='built';updateHUD();tutUnlockFx('#shop .bm-tab[data-tab="veh"]');
   await say('cora_r3_04');TUT.keepDock=true;
@@ -9224,12 +9226,12 @@ async function tutRound4(){const P=TUT_PLAN[4];TUT.step='round 4';
   await sayAll('cora_r4_07','cora_r2_14');await tutToField();
   await say('cora_r4_10');
   await tutBattle(4,{during:async()=>{await tutUntil(()=>phase==='battle');await tutWait(700);await say('cora_r4_08');}});
-  await tutWait(1800);await say('cora_r4_09');await tutNext();}
+  await tutWait(1800);tutHl([{sel:'#hp0',up:'.hp'}]);tutFlash('#hp0','.hp');await say('cora_r4_09');tutHl([]);await tutNext();}   // our HP marked with 'base integrity critical' too
 
 async function tutRound5(){const P=TUT_PLAN[5],sells=P.sell,adds=P.add.map(a=>[a[1],a[2]]);TUT.step='round 5';
   {const sh=entities.filter(e=>e.team===1&&e.alive&&e.type==='gunship');tutHl(sh.map(e=>({world:[e.x,e.z,CELL*1.15],arrow:false})));}   // the Shrikes marked as CORA names them (owner 2026-12-06)
   await say('cora_r5_01');tutHl([]);await brief('tags');
-  await say('cora_r5_02');note('outnumbered');
+  await say('cora_r5_02');await brief('outnumbered');   // a pausing tooltip now: the selling note replaced it too soon to read (owner 2026-12-06)
   TUT.keepDock=true;tutOpenTab('inf');
   tutHl([{sel:'#shop .card[data-type="missile"]',arrow:false},{sel:'#supPill',arrow:false}]);tutFlash('#supPill');
   await say('cora_r5_03');hideNote();note('selling');
@@ -9253,7 +9255,7 @@ async function tutRound5(){const P=TUT_PLAN[5],sells=P.sell,adds=P.add.map(a=>[a
   document.body.classList.add('tut-pwoff');   // the power bar stays off for this battle
   await say('cora_r5_13');
   await tutBattle(5,{during:async()=>{await tutUntil(()=>phase==='battle');
-    await tutWait(600);if(phase==='battle')await say('missile_r5_00');   // the new Missile Teams go in (owner 2026-12-06)
+    await tutWait(3200);if(phase==='battle')await say('missile_r5_00');   // the new Missile Teams go in (owner 2026-12-06; a few seconds in)
     await tutUntil(()=>phase!=='battle'||entities.some(e=>e.team===1&&e.type==='gunship'&&!e.alive));if(phase==='battle')await say('missile_r5_01');}});
   document.body.classList.remove('tut-pwoff');
   await tutWait(1600);await say('cora_r5_12');await tutNext();}
@@ -9526,10 +9528,12 @@ const PT_ROADMAP=[
   {tag:'NEXT',title:'Polish',items:['A complete UI redesign','Better performance on phones','Sound effects and music']},
   {tag:'THEN',title:'Generals and real models',items:['Generals, each with unique units','Proper unit and building models and animations']},
   {tag:'LATER',title:'Multiplayer and campaign',items:['PvP battles','A PvE campaign']}];
-const PT_DISCLAIMER=['Thank you for testing Autocommander. This is an early build.',
-  'Everything you see and hear is placeholder and subject to change: art, models, animations, voices, sounds, music, text, units, balance and game mechanics.',
-  'Expect bugs, rough edges and missing features. Your feedback (the FEEDBACK button on the menu) directly shapes what comes next.',
-  'It is made for desktop browsers with graphics (hardware) acceleration turned on.'];
+// the owner's text (2026-12-06); *words* are shown highlighted
+const PT_DISCLAIMER=['Welcome to the pre-alpha playtest of Autocommander!',
+  'Disclaimer: Autocommander is a *fully vibe-coded* game. About 99% of what you see and hear (gameplay, voices, graphics, models and more) was made by continuously prompting AI.',
+  'Everything here is very much *subject to change*. Almost all current assets are placeholders or simple box models. To see what is planned, read the *Roadmap* on the main menu.',
+  'Expect bugs, rough edges and missing features. Your *feedback* (the FEEDBACK button on the menu) directly shapes what comes next.',
+  'Best played in a desktop browser with graphics (hardware) acceleration turned on.'];
 // shown first when graphics acceleration is off (SOFT_GL, 00-util)
 const PT_SOFTGL=['Your browser is drawing graphics without your graphics card, so Autocommander will run very slowly and may freeze.',
   'Chrome: Settings > System > turn on “Use graphics acceleration when available”, then relaunch.',
@@ -9703,7 +9707,7 @@ SPL.onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=
 showSplash();
 // the disclaimer on every launch (owner): the interrupt tooltip with I UNDERSTAND, then the menu
 {const brief=(tagT,title,lines,goT,then)=>{const tag=dlgEl.bf.querySelector('.bf-tag'),t0=tag.textContent,g0=dlgEl.bfGo.textContent;
-    showBrief(title,lines,()=>{tag.textContent=t0;dlgEl.bfGo.textContent=g0;if(then)then();});tag.textContent=tagT;dlgEl.bfGo.textContent=goT;};
+    showBrief(title,lines,()=>{tag.textContent=t0;dlgEl.bfGo.textContent=g0;if(then)then();});tag.textContent=tagT;dlgEl.bfBody.innerHTML=dlgEl.bfBody.innerHTML.replace(/\*([^*]+)\*/g,'<b class="pt-hl">$1</b>');dlgEl.bfGo.textContent=goT;};
   const go=()=>{if(!dlgEl){setTimeout(go,100);return;}B.classList.add('pt-disc');const disc=()=>brief('NOTICE','Pre-alpha playtest',PT_DISCLAIMER,'I UNDERSTAND',()=>B.classList.remove('pt-disc'));
     if(SOFT_GL)brief('WARNING','Graphics acceleration is off',PT_SOFTGL,'CONTINUE ANYWAY',()=>setTimeout(disc,250));else disc();};
   setTimeout(go,250);}
