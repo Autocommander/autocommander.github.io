@@ -913,6 +913,26 @@ body.hud-out .mod[data-mod=round] .mod-in{transform:translateY(calc(-100% - 170p
 #dlgPort .dp-wave i{flex:1;max-width:5px;height:12%;background:var(--dp-wave);border-radius:1px;opacity:.85}
 #dlgPort.talk .dp-wave i{animation:dpWave .5s ease-in-out infinite alternate}
 @keyframes dpWave{0%{height:12%}100%{height:100%}}
+/* portrait glitch (owner 2026-12-06): driven per frame by portGlitch() (14c); .lost = the feed cut to static */
+#dlgPort .dp-gr,#dlgPort .dp-gc{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;mix-blend-mode:screen;pointer-events:none}
+#dlgPort .dp-gr{filter:sepia(1) saturate(9) hue-rotate(-50deg)}
+#dlgPort .dp-gc{filter:sepia(1) saturate(9) hue-rotate(140deg)}
+#dlgPort .dp-static{position:absolute;inset:0;background:var(--pg-noise) 0 0/96px 96px;opacity:0;mix-blend-mode:screen;pointer-events:none}
+#dlgPort .dp-lost{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-family:var(--u-font,Rajdhani,sans-serif);font-size:12px;font-weight:700;letter-spacing:.2em;
+  padding:3px 0;background:rgba(0,0,0,.78);color:#ff6a5c;text-shadow:0 0 6px rgba(224,87,74,.8);opacity:0;pointer-events:none}
+#dlgPort.glitch .dp-card{transform:translate(var(--pg-x,0),var(--pg-y,0))}
+#dlgPort.glitch img:first-child{filter:hue-rotate(var(--pg-hue,0deg)) contrast(1.25)}
+#dlgPort.glitch .dp-gr{opacity:.55;clip-path:inset(var(--pg-c0,0) 0 var(--pg-c1,0) 0);transform:translateX(calc(var(--pg-split,0px)*-1 + var(--pg-sx,0px)))}
+#dlgPort.glitch .dp-gc{opacity:.55;transform:translateX(var(--pg-split,0px))}
+#dlgPort.glitch .dp-static{opacity:var(--pg-static,0);animation:dpStatic .12s steps(3) infinite}
+#dlgPort.lost .dp-card img{opacity:0}
+#dlgPort.lost .dp-static{opacity:.55;animation:dpStatic .1s steps(4) infinite}
+#dlgPort.lost .dp-lost{opacity:1;animation:dpLost .5s steps(2) infinite}
+#dlgPort.lost .dp-card{border-color:#e0574a}
+#dlgPort.lost .dp-name{color:#e0574a}
+#dlgPort.lost .dp-wave i{height:6%;animation:none;background:#e0574a}
+@keyframes dpStatic{0%{background-position:0 0}33%{background-position:-31px 17px}66%{background-position:23px -41px}100%{background-position:-11px 29px}}
+@keyframes dpLost{0%{opacity:1}100%{opacity:.35}}
 /* alert banner (owner 2026-12-03: XCOM "Alien Activity"-inspired, not a copy): a hazard band wipes out from the centre, its stripes
    scroll outwards from the label; the label pops in with a short glitch, then its glow pulses */
 #alertBan{position:fixed;left:0;right:0;top:var(--al-y);height:var(--al-band);transform:translateY(-50%);display:flex;align-items:center;justify-content:center;z-index:72;pointer-events:none;visibility:hidden}
@@ -6979,12 +6999,12 @@ const PORTRAITS={};   // e.g. PORTRAITS['Rifleman']='art/portraits/rifleman.png'
 const PORTRAIT_PLACEHOLDER='data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3138"/><stop offset="1" stop-color="#12161a"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/><g fill="#5d6873"><path d="M30 46c0-14 9-24 20-24s20 10 20 24v3H30z"/><rect x="27" y="45" width="46" height="6" rx="2"/><path d="M38 51h24v9c0 8-5 14-12 14s-12-6-12-14z"/><path d="M14 100c2-16 14-24 26-26l10 8 10-8c12 2 24 10 26 26z"/></g><text x="50" y="95" font-family="sans-serif" font-size="7" fill="#8b96a1" text-anchor="middle" letter-spacing="1">PLACEHOLDER</text></svg>`);
 const dlgEl=(()=>{if(typeof document==='undefined'||IN_SIM_WORKER)return null;const mk=(id,html)=>{const d=document.createElement('div');d.id=id;d.innerHTML=html;document.body.appendChild(d);return d;};
   const sub=mk('dlg','<div class="dlg-line"><b class="dlg-spk"></b><span class="dlg-txt"></span></div>');
-  const port=mk('dlgPort','<div class="dp-card"><img alt=""><i class="dp-scan"></i><div class="dp-name"></div></div><div class="dp-wave"></div>');
+  const port=mk('dlgPort','<div class="dp-card"><img alt=""><img class="dp-gr" alt=""><img class="dp-gc" alt=""><i class="dp-scan"></i><i class="dp-static"></i><b class="dp-lost">SIGNAL LOST</b><div class="dp-name"></div></div><div class="dp-wave"></div>');
   const siren=mk('alertSiren','<i class="sr tl"></i><i class="sr tr"></i><i class="sr br"></i><i class="sr bl"></i>');
   const al=mk('alertBan','<div class="al-band"><i class="al-l"></i><i class="al-r"></i></div><div class="al-glow"><div class="al-box"><b class="al-ico"></b><span></span></div></div>');
   const bf=mk('brief','<div class="bf-box"><div class="bf-tag">BRIEFING</div><div class="bf-title"></div><div class="bf-body"></div><button class="bf-go">CONTINUE ▸</button></div>');
   const nt=mk('fieldNote','<div class="nt-title"></div><div class="nt-body"></div>');
-  return{sub,spk:sub.querySelector('.dlg-spk'),txt:sub.querySelector('.dlg-txt'),port,img:port.querySelector('img'),pname:port.querySelector('.dp-name'),wave:port.querySelector('.dp-wave'),
+  return{sub,spk:sub.querySelector('.dlg-spk'),txt:sub.querySelector('.dlg-txt'),port,img:port.querySelector('img'),gl:[...port.querySelectorAll('.dp-gr,.dp-gc')],pname:port.querySelector('.dp-name'),wave:port.querySelector('.dp-wave'),
     al,siren,alT:al.querySelector('.al-box span'),bf,bfTitle:bf.querySelector('.bf-title'),bfBody:bf.querySelector('.bf-body'),bfGo:bf.querySelector('.bf-go'),nt,ntTitle:nt.querySelector('.nt-title'),ntBody:nt.querySelector('.nt-body')};})();
 const dlgRgba=(h,a)=>{const n=parseInt(h.slice(1),16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;};
 function applyDlg(){if(!dlgEl)return;const S=DLG_STYLE,k=uiK()*(typeof uiProfileFor==='function'&&uiProfileFor()==='phone'?.72:1),r=document.documentElement.style;
@@ -7008,12 +7028,27 @@ function sayLine(speaker,text,o={}){if(!dlgEl)return 0;applyDlg();clearTimeout(d
   if(S.subAnim==='type'){let i=0;dlgEl.txt.textContent='';dlgType=setInterval(()=>{i++;dlgEl.txt.textContent=text.slice(0,i);if(i>=text.length)clearInterval(dlgType);},1000/S.typeCps);}
   else dlgEl.txt.textContent=text;
   const P=dlgEl.port,showPort=!cora&&o.portrait!==false;
-  if(showPort){const same=P.classList.contains('on')&&P.dataset.who===speaker;dlgEl.img.src=PORTRAITS[speaker]||PORTRAIT_PLACEHOLDER;dlgEl.pname.textContent=speaker.toUpperCase();P.dataset.who=speaker;
+  portGlitch(0);P.classList.remove('lost');
+  if(showPort){const same=P.classList.contains('on')&&P.dataset.who===speaker;dlgEl.img.src=PORTRAITS[speaker]||PORTRAIT_PLACEHOLDER;for(const g of dlgEl.gl)g.src=dlgEl.img.src;dlgEl.pname.textContent=speaker.toUpperCase();P.dataset.who=speaker;
     if(!same){P.classList.remove('on');void P.offsetWidth;P.classList.add('on');}P.classList.add('talk');}
   else P.classList.remove('on','talk');
   const hold=o.hold!=null?o.hold:readTime(text)+(S.subAnim==='type'?text.length/S.typeCps:0);
   if(hold>0)dlgTimer=setTimeout(hideLine,hold*1000);return hold;}
 function hideLine(){if(!dlgEl)return;clearTimeout(dlgTimer);clearInterval(dlgType);dlgEl.sub.classList.remove('on');dlgEl.port.classList.remove('on','talk');}
+// Portrait glitch (owner 2026-12-06: Rifleman 1's feed breaks up as he dies). portGlitch(k) is one frame at strength k (0 = clean, 1 = torn apart):
+// red/cyan copies split sideways, horizontal slices of the picture jump, the card shakes, static shows through. The tutorial calls it every
+// frame with the scream's loudness; portLost() then cuts the feed to static with SIGNAL LOST.
+function portGlitch(k){if(!dlgEl)return;const P=dlgEl.port,st=P.style,R=Math.random;k=Math.max(0,Math.min(1,k||0));P.classList.toggle('glitch',k>0);
+  if(!(k>0)){for(const v of['--pg-x','--pg-y','--pg-split','--pg-static','--pg-c0','--pg-c1','--pg-sx','--pg-hue'])st.removeProperty(v);return;}
+  const big=R()<k*.6;st.setProperty('--pg-x',((R()-.5)*14*k).toFixed(1)+'px');st.setProperty('--pg-y',((R()-.5)*5*k).toFixed(1)+'px');
+  st.setProperty('--pg-split',(2+R()*12*k).toFixed(1)+'px');st.setProperty('--pg-static',(k*k*.75+(big?.15:0)).toFixed(2));
+  const a=R()*90,h=4+R()*(big?40:14)*k;st.setProperty('--pg-c0',a.toFixed(0)+'%');st.setProperty('--pg-c1',Math.max(0,100-a-h).toFixed(0)+'%');
+  st.setProperty('--pg-sx',((R()-.5)*(big?60:22)*k).toFixed(0)+'px');st.setProperty('--pg-hue',(R()<k*.3?R()*360:0).toFixed(0)+'deg');}
+function portLost(){if(!dlgEl)return;portGlitch(0);dlgEl.port.classList.add('lost');dlgEl.port.classList.remove('talk');}
+// static for the glitch: one small noise tile, drawn once
+if(dlgEl){try{const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d'),d=x.createImageData(96,96);
+  for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255|0;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255;}x.putImageData(d,0,0);
+  dlgEl.port.style.setProperty('--pg-noise',`url(${c.toDataURL()})`);}catch(e){}}
 let alTimer=0;
 function showAlert(text){if(!dlgEl)return;applyDlg();const S=DLG_STYLE,A=dlgEl.al;clearTimeout(alTimer);dlgEl.alT.textContent=text.toUpperCase();
   const R=dlgEl.siren;for(const e of[A,R]){e.classList.remove('on','out');void e.offsetWidth;}A.classList.add('on');if(S.sirenStr>0)R.classList.add('on');
@@ -7029,7 +7064,7 @@ const briefOpen=()=>!!dlgEl&&dlgEl.bf.classList.contains('on');
 function showNote(title,text){if(!dlgEl)return;applyDlg();const N=dlgEl.nt;dlgEl.ntTitle.textContent=title.toUpperCase();dlgEl.ntBody.textContent=text;N.classList.remove('on');void N.offsetWidth;N.classList.add('on');}
 function hideNote(){if(dlgEl)dlgEl.nt.classList.remove('on');}
 if(dlgEl){applyDlg();addEventListener('resize',applyDlg);}
-if(typeof window!=='undefined')window.__dlg={sayLine,hideLine,showAlert,showBrief,hideBrief,showNote,hideNote,applyDlg,PORTRAITS};   // debug / test hook
+if(typeof window!=='undefined')window.__dlg={sayLine,hideLine,portGlitch,portLost,showAlert,showBrief,hideBrief,showNote,hideNote,applyDlg,PORTRAITS};   // debug / test hook
 // ======================================================================
 //  Static line geometry (grid, outlines)
 // ======================================================================
@@ -8552,7 +8587,7 @@ const TUT_TIPS={
 // Per line (lines[id]): t = the text; hold = seconds on screen (blank: the voice clip's length, or reading time); after = extra seconds of
 // pause before whatever follows (the script awaits every line, so a longer or shorter line moves everything after it).
 // Per tooltip (tips[key]): title, lines (an array of paragraphs; {kind:text} highlights a word, see TUT_TIPS).
-const TUT_TEXT_SHIPPED={"lines":{"cora_op_04":{"t":"The current situation is dire. We will need to skip formalities, and act fast."},"cora_r1_07":{"t":"Select the Rifle Squad card, then place it onto the deployment grid."},"cora_r1_10":{"t":"Commander, I have deduced that this position for the Rifle Squad is ineffective. We should place these new units in front of our existing troops to protect them from front-line damage. I have marked the new optimal position on the grid."},"cora_r1_13":{"t":"Place additional Rifle Squads along this grid line."},"rifle2_r3_01":{"t":"Our rounds just bounce right off ‘em…"},"cora_r1_01":{"t":"This is the deployment overview. Here, you can manage your strategic forces and their formations before battle."},"cora_r1_03":{"t":"The deployment grid shows you where you can place units on the battlefield. Different units will take up different variations of space, depending on their size and capability."},"cora_r1_04":{"t":"Our forces are falling to heavy infantry resistance. We will need to deploy more units to the field."},"cora_r2_08":{"t":"This is our Command HQ. It takes structural damage every time we lose to the enemy in combat. If it falls, we will be forced to withdraw from the sector, and the battle will be lost."},"cora_r2_16":{"t":"Heavy damage sustained. Command base integrity at twenty-five percent."},"cora_r3_02b":{"t":"Close the Intel tab when you are ready."},"cora_r3_04":{"t":"Construction is complete, Commander. War Foundry is online."},"cora_r4_02":{"t":"Commander, one of our Prowler crews has distinguished itself in combat. It has earned enough experience for a promotion."},"cora_r4_10":{"t":"All forces stand ready, Commander. Send the signal to begin combat."},"cora_r5_01":{"t":"Enemy air units identified: Shrike-class gunships. These armored attack aircraft carry rocket pods, and cannot be targeted by traditional ground fire."},"cora_r5_02":{"t":"Our Missile Teams are effective against aircraft, but two squads will not be enough. We will require more of them."},"cora_r5_03":{"t":"Our supply is at capacity, and we lack the credits to request more from HQ. We will need to sell some units."},"cora_r5_07":{"t":"Support powers can be extremely effective when used at the right time. However, they often take a long time to rearm."},"cora_r5_09":{"t":"We have accumulated another Building Point. Return to the base view."},"cora_r6_05":{"t":"Enemy forces are concentrated, Commander. Call in the Artillery Strike now."},"cora_r6_06":{"t":"Request received. Artillery payload launched."}},"tips":{},"vol":0.5};   // the owner's edits, shipped 2026-12-06 (with the subtitles matched to the recordings)
+const TUT_TEXT_SHIPPED={"lines":{"cora_op_04":{"t":"The current situation is dire. We will need to skip formalities, and act fast."},"cora_r1_01":{"t":"This is the deployment overview. Here, you can manage your strategic forces and their formations before battle."},"cora_r1_03":{"t":"The deployment grid shows you where you can place units on the battlefield. Different units will take up different variations of space, depending on their size and capability."},"cora_r1_04":{"t":"Our forces are falling to heavy infantry resistance. We will need to deploy more units to the field."},"cora_r1_07":{"t":"Select the Rifle Squad card, then place it onto the deployment grid."},"cora_r1_10":{"t":"Commander, I have deduced that this position for the Rifle Squad is ineffective. We should place these new units in front of our existing troops to protect them from front-line damage. I have marked the new optimal position on the grid."},"cora_r1_13":{"t":"Place additional Rifle Squads along this grid line."},"cora_r2_08":{"t":"This is our Command HQ. It takes structural damage every time we lose to the enemy in combat. If it falls, we will be forced to withdraw from the sector, and the battle will be lost."},"cora_r2_16":{"t":"Heavy damage sustained. Command base integrity at twenty-five percent."},"cora_r3_02b":{"t":"Close the Intel tab when you are ready."},"cora_r3_04":{"t":"Construction is complete, Commander. War Foundry is online."},"cora_r4_02":{"t":"Commander, one of our Prowler crews has distinguished itself in combat. It has earned enough experience for a promotion."},"cora_r4_10":{"t":"All forces stand ready, Commander. Send the signal to begin combat."},"cora_r5_01":{"t":"Enemy air units identified: Shrike-class gunships. These armored attack aircraft carry rocket pods, and cannot be targeted by traditional ground fire."},"cora_r5_02":{"t":"Our Missile Teams are effective against aircraft, but two squads will not be enough. We will require more of them."},"cora_r5_03":{"t":"Our supply is at capacity, and we lack the credits to request more from HQ. We will need to sell some units."},"cora_r5_07":{"t":"Support powers can be extremely effective when used at the right time. However, they often take a long time to rearm."},"cora_r5_09":{"t":"We have accumulated another Building Point. Return to the base view."},"cora_r6_05":{"t":"Enemy forces are concentrated, Commander. Call in the Artillery Strike now."},"cora_r6_06":{"t":"Request received. Artillery payload launched."},"rifle2_r3_01":{"t":"Our rounds just bounce right off ‘em…"},"rifle_r2_01":{"t":"Watch out! Shredder Mechs, twelve o’clock! AAGH-"},"rifle_op_02":{"t":"Woah, wait… did they wake up CORA for this? Damn. We might actually have a shot."},"rifle_r1_02":{"t":"Ha, all right! We might just pull this off."},"rifle2_r2_01":{"t":"Those Shredders are tearing us apart, Commander! If this keeps up, we’re done for!"}},"tips":{},"vol":0.5};   // the owner's edits, shipped 2026-12-06 (with the subtitles matched to the recordings)
 const TUT_BASE={lines:JSON.parse(JSON.stringify(TUT_LINES)),tips:JSON.parse(JSON.stringify(TUT_TIPS))};   // the script's own text (Reset goes back to it)
 const TUT_TIMING={};   // id → {hold, after} (seconds), from the edits
 let tutEdits={lines:{},tips:{},updatedAt:0},tutDb=null,tutSaveT=0;
@@ -8965,13 +9000,14 @@ function say(id){const L=TUT_LINES[id];if(!L)return Promise.resolve();const run=
   return(async()=>{
     if(dlgEl&&dlgEl.sub.classList.contains('on')){dlgEl.sub.classList.remove('on');await tutSleep(tutFadeMs()+TUT_GAP);}
     tutLive(run);clearTimeout(TUT.portT);if(TUT.voice){try{TUT.voice.pause();}catch(e){}TUT.voice=null;}
-    await new Promise(res=>{let done=false;const fin=()=>{if(done)return;done=true;if(TUT.lineDone===fin)TUT.lineDone=null;if(TUT.voice){try{TUT.voice.pause();}catch(e){}TUT.voice=null;}res();};
+    let stopFx=null;
+    await new Promise(res=>{let done=false;const fin=()=>{if(done)return;done=true;if(stopFx){stopFx();stopFx=null;}if(TUT.lineDone===fin)TUT.lineDone=null;if(TUT.voice){try{TUT.voice.pause();}catch(e){}TUT.voice=null;}res();};
       TUT.lineDone=fin;
       const tm=TUT_TIMING[id]||{},auto=tutAutoHold(text);   // hold: the owner's on-screen time for this line (Dev tools > Tutorial), else the clip / reading time
-      if(url&&TUT.speed===1){sayLine(spk,text,{hold:0});tutPreload(id);const a=tutVoiceGain();a.onended=a.onerror=null;a.src=url;a.currentTime=0;TUT.voice=a;if(tm.hold)setTimeout(fin,tm.hold*1000);else a.onended=fin;a.onerror=()=>setTimeout(fin,(tm.hold||auto)*1000);a.play().catch(()=>setTimeout(fin,(tm.hold||auto)*1000));}
-      else{sayLine(spk,text,{hold:0});setTimeout(fin,(tm.hold||auto)*1000/TUT.speed);}});
+      if(url&&TUT.speed===1){sayLine(spk,text,{hold:0});tutPreload(id);const a=tutVoiceGain();a.onended=a.onerror=null;a.src=url;a.currentTime=0;TUT.voice=a;if(tm.hold)setTimeout(fin,tm.hold*1000);else a.onended=fin;a.onerror=()=>setTimeout(fin,(tm.hold||auto)*1000);a.play().catch(()=>setTimeout(fin,(tm.hold||auto)*1000));stopFx=tutDeathFx(id,a);}
+      else{sayLine(spk,text,{hold:0});setTimeout(fin,(tm.hold||auto)*1000/TUT.speed);stopFx=tutDeathFx(id,null);}});
     if(dlgEl)dlgEl.sub.classList.remove('on');
-    TUT.portT=setTimeout(()=>{if(dlgEl)dlgEl.port.classList.remove('on','talk');},(tutFadeMs()+TUT_GAP+250)/TUT.speed);
+    TUT.portT=setTimeout(()=>{if(dlgEl)dlgEl.port.classList.remove('on','talk');},(tutFadeMs()+TUT_GAP+250+(TUT_DEATH[id]!=null?900:0))/TUT.speed);   // a lost feed stays up a moment longer
     await tutSleep(tutFadeMs()+TUT_GAP+((TUT_TIMING[id]||{}).after||0)*1000);})().finally(()=>{TUT.talking--;}).then(()=>tutLive(run));}
 // voice playback (2026-12-05): one audio element, unlocked by the tap that starts the tutorial (phones only let audio play from a tap,
 // and only on an element that has played once), reused for every line; the next few lines' files are fetched ahead so each starts at once
@@ -8982,6 +9018,20 @@ const tutVol=()=>{const v=tutEdits.vol!=null?tutEdits.vol:TUT_TEXT_SHIPPED.vol;r
 function tutVoiceEl(){if(!tutVoiceA){tutVoiceA=new Audio();tutVoiceA.preload='auto';}return tutVoiceA;}
 function tutVoiceGain(){const a=tutVoiceEl();if(!tutVCtx){try{const C=window.AudioContext||window.webkitAudioContext;tutVCtx=new C();tutVGain=tutVCtx.createGain();tutVCtx.createMediaElementSource(a).connect(tutVGain);tutVGain.connect(tutVCtx.destination);}catch(e){tutVCtx=false;}}
   if(tutVCtx){if(tutVCtx.state==='suspended')tutVCtx.resume().catch(()=>{});tutVGain.gain.value=tutVol();a.volume=1;}else a.volume=Math.min(1,tutVol());return a;}
+// A speaker dying on the line (owner 2026-12-06): from the cue (seconds into the clip, where the scream starts; found from the file's loudness:
+// a short silence after "twelve o'clock", then the scream to the end) the portrait glitches as hard as the scream is loud, frame by frame,
+// read live from the voice through an AnalyserNode; when the line ends the feed cuts to static, SIGNAL LOST. Without audio it fakes the level.
+const TUT_DEATH={rifle_r2_01:2.62};
+let tutVAn=null,tutVBuf=null;
+function tutVoiceLevel(){if(!tutVCtx)return -1;try{if(!tutVAn){tutVAn=tutVCtx.createAnalyser();tutVAn.fftSize=1024;tutVGain.connect(tutVAn);tutVBuf=new Float32Array(tutVAn.fftSize);}
+  tutVAn.getFloatTimeDomainData(tutVBuf);let q=0;for(const v of tutVBuf)q+=v*v;return Math.sqrt(q/tutVBuf.length)/Math.max(.05,tutVol());}catch(e){return -1;}}   // the clip's own level, before the volume setting
+function tutDeathFx(id,a){const cue=TUT_DEATH[id];if(cue==null||typeof portGlitch!=='function')return null;let on=true;const t0=performance.now();
+  if(a)tutVoiceLevel();   // (sets up the analyser before the scream)
+  const step=()=>{if(!on)return;const t=a?a.currentTime:(performance.now()-t0)/1000*TUT.speed;let k=0;
+    if(t>=cue){const lv=a?tutVoiceLevel():-1;k=lv>=0?.15+lv*3.4:.35+Math.random()*.55;}
+    else if(t>=cue-.6&&Math.random()<.07)k=.12;   // a flicker or two just before
+    portGlitch(k);requestAnimationFrame(step);};
+  requestAnimationFrame(step);return()=>{on=false;portLost();};}
 function tutVoiceUnlock(){const a=tutVoiceGain(),SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=';try{a.src=SIL;const p=a.play();if(p)p.then(()=>{if(a.src===SIL)a.pause();},()=>{});}catch(e){}}   // (never pause a line that started meanwhile)
 function tutPreload(id){const ids=Object.keys(TUT_LINES),i=ids.indexOf(id);for(const n of ids.slice(i+1,i+5)){const u=TUT_VOICE[n];if(!u||tutPre.has(u))continue;const a=new Audio();a.preload='auto';a.src=u;tutPre.set(u,a);}}
 async function sayAll(...ids){for(const id of ids)await say(id);}
@@ -9360,7 +9410,7 @@ function tutStrikeTarget(){const E=entities.filter(e=>e.team===1&&e.alive&&!isAi
     L={ax:c.x+dx-Math.cos(r)*len/2,az:c.z-Math.sin(r)*len/2,bx:c.x+dx+Math.cos(r)*len/2,bz:c.z+Math.sin(r)*len/2},v=score(L);if(v>bv){bv=v;best=L;}}
   return{x:(best.ax+best.bx)/2,z:(best.az+best.bz)/2,r:Math.max(18,Math.hypot(best.bx-best.ax,best.bz-best.az)*.3),line:best};}
 const tutStrikeLine=(T,ang=Math.PI/2)=>({ax:T.x-Math.cos(ang)*28,az:T.z-Math.sin(ang)*28,bx:T.x+Math.cos(ang)*28,bz:T.z+Math.sin(ang)*28});
-if(!IN_SIM_WORKER)window.__tutDev={hqWreck,tutHqBurn,TUT,state:()=>({round,phase,view,cred:credits[0],cap:cap[0],capBuys:capBuys[0],bp:bpts[0],hp:playerHP.map(v=>Math.round(v)),mine:deploy[0].map(d=>d.type+(d.rank>1?"*":"")).join(","),enemy:deploy[1].map(d=>d.type+(d.fresh?"?":"")).join(","),fac:bases[0].factory&&(bases[0].factory.state+"/"+(bases[0].factory.up||"")),relay:bases[0].relay&&bases[0].relay.state,art:relay[0].owned.artillery,t2:tech[0].t2veh,grid:TUT.gridK,fold:shopEl.classList.contains("fold")}),select:k=>selectSquad(k),preview:(t,el)=>previewType(t,el),types:()=>Object.keys(UNIT_TYPES),entry:k=>squadInfo(k).d,rerender:()=>renderInfo(),gridBoot:()=>tutGridBoot(),aimHq(){const c=tutCamNow(),t={...c,tx:BASE_X[1],tz:HQ_Z-8,dist:camCfg('battle').dist*.85};tutCine(t,{...t},1);}};   // test hooks (screenshots)
+if(!IN_SIM_WORKER)window.__tutDev={hqWreck,say:id=>{TUT.on=true;TUT.run=TUT.run||1;return say(id).finally(()=>{TUT.on=false;});},voiceUnlock:()=>tutVoiceUnlock(),tutHqBurn,TUT,state:()=>({round,phase,view,cred:credits[0],cap:cap[0],capBuys:capBuys[0],bp:bpts[0],hp:playerHP.map(v=>Math.round(v)),mine:deploy[0].map(d=>d.type+(d.rank>1?"*":"")).join(","),enemy:deploy[1].map(d=>d.type+(d.fresh?"?":"")).join(","),fac:bases[0].factory&&(bases[0].factory.state+"/"+(bases[0].factory.up||"")),relay:bases[0].relay&&bases[0].relay.state,art:relay[0].owned.artillery,t2:tech[0].t2veh,grid:TUT.gridK,fold:shopEl.classList.contains("fold")}),select:k=>selectSquad(k),preview:(t,el)=>previewType(t,el),types:()=>Object.keys(UNIT_TYPES),entry:k=>squadInfo(k).d,rerender:()=>renderInfo(),gridBoot:()=>tutGridBoot(),aimHq(){const c=tutCamNow(),t={...c,tx:BASE_X[1],tz:HQ_Z-8,dist:camCfg('battle').dist*.85};tutCine(t,{...t},1);}};   // test hooks (screenshots)
 if(!IN_SIM_WORKER)window.__tut={start:startTutorial,stop:stopTutorial,sim:tutSimRound,plan:TUT_PLAN,lines:TUT_LINES,tips:TUT_TIPS,voice:TUT_VOICE,PORTRAITS,
   get state(){return{on:TUT.on,step:TUT.step,round,phase,view,allow:TUT.allow,hl:TUT.hl.map(h=>h.sel||h.cells||h.plots||(h.hq?'hq':h.world?'world':'?')),line:dlgEl&&dlgEl.sub.classList.contains('on')?dlgEl.txt.textContent:'',brief:briefOpen()};},
   set speed(v){TUT.speed=v;},skip:tutSkipLine,cellScreen:(c,r,type)=>{const[w,h]=type?sizeOf(type):[1,1],p=cellCenter(0,c,r,w,h);return screenOf(p.x,0,p.z);},
@@ -9447,7 +9497,16 @@ if(!IN_SIM_WORKER)Object.assign(TUT_VOICE,{
   cora_r6_03b:'voice/cora_r6_03b.mp3',
   cora_r6_04:'voice/cora_r6_04.mp3',
   cora_r6_05:'voice/cora_r6_05.mp3',
-  cora_r6_06:'voice/cora_r6_06.mp3'});
+  cora_r6_06:'voice/cora_r6_06.mp3',
+  missile_r5_00:'voice/missile_r5_00.mp3',
+  missile_r5_01:'voice/missile_r5_01.mp3',
+  rifle2_r2_01:'voice/rifle2_r2_01.mp3',
+  rifle2_r6_01:'voice/rifle2_r6_01.mp3',
+  rifle_op_01:'voice/rifle_op_01.mp3',
+  rifle_op_02:'voice/rifle_op_02.mp3',
+  rifle_r1_01:'voice/rifle_r1_01.mp3',
+  rifle_r1_02:'voice/rifle_r1_02.mp3',
+  rifle_r2_01:'voice/rifle_r2_01.mp3'});
 // ======================================================================
 //  Playtest build (owner 2026-12-05; docs/PLAYTEST.md). Only when PLAYTEST (node tools/playtest-build.mjs, or ?playtest in a dev build):
 //  the placeholder disclaimer on every launch (the interrupt tooltip, I UNDERSTAND), a splash menu (TUTORIAL marked RECOMMENDED,
