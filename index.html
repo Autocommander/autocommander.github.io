@@ -1489,6 +1489,14 @@ const GAME_SRC=typeof document!=='undefined'&&document.currentScript?document.cu
 const IN_SIM_WORKER=!!self.__SIM_WORKER;   // true inside a Sim Lab worker (no screen, no WebGL)
 const DEV_BUILD=false;   // false in player builds (node tools/build.mjs --player): no Dev Tools panel
 const PLAYTEST=true||(typeof location!=='undefined'&&/[?&]playtest\b/.test(location.search||''));   // the playtest build (node tools/playtest-build.mjs; docs/PLAYTEST.md); ?playtest tries it in a dev build
+// graphics acceleration off: WebGL then runs in software (SwiftShader, llvmpipe, Microsoft Basic Render) and the game crawls or locks the
+// browser up (owner 2026-12-06). Checked once on this device before anything heavy runs; nothing is stored or sent
+const SOFT_GL=(()=>{if(typeof document==='undefined')return false;const soft=/swiftshader|llvmpipe|softpipe|basic render|software/i;
+  try{const c=document.createElement('canvas'),done=g=>{const x=g&&g.getExtension('WEBGL_lose_context');if(x)x.loseContext();};
+    const g=c.getContext('webgl2',{failIfMajorPerformanceCaveat:true});
+    if(g){const d=g.getExtension('WEBGL_debug_renderer_info'),r=String(g.getParameter(d?d.UNMASKED_RENDERER_WEBGL:g.RENDERER)||'');done(g);return soft.test(r);}
+    return true;   // refused for being slow (or no WebGL 2 at all, when the game can't run either)
+  }catch(e){return false;}})();
 // the game's viewport: the window, minus the Dev tools panel when it's docked beside the game (17-dev-tools sets DEVW)
 let DEVW=0;const gameW=()=>innerWidth-DEVW;
 // docked, the game keeps the window's aspect ratio (owner): its height shrinks by the same factor, from the top; HUD pieces scale by uiK()
@@ -9459,7 +9467,14 @@ const PT_ROADMAP=[
   {tag:'LATER',title:'Multiplayer and campaign',items:['PvP battles','A PvE campaign']}];
 const PT_DISCLAIMER=['Thank you for testing Autocommander. This is an early build.',
   'Everything you see and hear is placeholder and subject to change: art, models, animations, voices, sounds, music, text, units, balance and game mechanics.',
-  'Expect bugs, rough edges and missing features. Your feedback (the FEEDBACK button on the menu) directly shapes what comes next.'];
+  'Expect bugs, rough edges and missing features. Your feedback (the FEEDBACK button on the menu) directly shapes what comes next.',
+  'It is made for desktop browsers with graphics (hardware) acceleration turned on.'];
+// shown first when graphics acceleration is off (SOFT_GL, 00-util)
+const PT_SOFTGL=['Your browser is drawing graphics without your graphics card, so Autocommander will run very slowly and may freeze.',
+  'Chrome: Settings > System > turn on “Use graphics acceleration when available”, then relaunch.',
+  'Edge: Settings > System and performance > turn on “Use graphics acceleration when available”, then restart.',
+  'Firefox: Settings > General > Performance > untick “Use recommended performance settings”, tick “Use hardware acceleration when available”, then restart.',
+  'You can continue anyway: graphics are set to Low.'];
 
 (()=>{if(IN_SIM_WORKER||!PLAYTEST||typeof document==='undefined')return;
 const VER=GAME_VERSION.replace(/-.*/,''),B=document.body,ls={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
@@ -9617,7 +9632,7 @@ const BG=(()=>{const cv=SPL.querySelector('.pt-bg'),g=cv.getContext('2d'),cv2=SP
 let pauseT=0,firstSplash=true;
 function splashOn(){return B.classList.contains('pt-splash');}
 // the game isn't drawn behind the menu (after a few seconds on first load, so its shaders and textures are warm)
-function showSplash(){B.classList.add('pt-splash');fitTitle();BG.start();clearTimeout(pauseT);pauseT=setTimeout(()=>{if(splashOn())renderPaused=true;},firstSplash?2600:500);firstSplash=false;}
+function showSplash(){B.classList.add('pt-splash');fitTitle();BG.start();clearTimeout(pauseT);if(SOFT_GL)renderPaused=true;else pauseT=setTimeout(()=>{if(splashOn())renderPaused=true;},firstSplash?2600:500);firstSplash=false;}   // (in software, nothing is drawn behind the menu at all)
 function hideSplash(){clearTimeout(pauseT);renderPaused=false;B.classList.remove('pt-splash');BG.stop();}
 SPL.onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=b.dataset.k;
   if(k==='tutorial'){hideSplash();startTutorial(0);}
@@ -9626,9 +9641,11 @@ SPL.onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const k=
   else if(k==='roadmap')openRoad();else if(k==='feedback')openFb();};
 showSplash();
 // the disclaimer on every launch (owner): the interrupt tooltip with I UNDERSTAND, then the menu
-{const go=()=>{if(!dlgEl){setTimeout(go,100);return;}const tag=dlgEl.bf.querySelector('.bf-tag'),t0=tag.textContent,g0=dlgEl.bfGo.textContent;
-  showBrief('Pre-alpha playtest',PT_DISCLAIMER,()=>{tag.textContent=t0;dlgEl.bfGo.textContent=g0;B.classList.remove('pt-disc');});
-  tag.textContent='NOTICE';dlgEl.bfGo.textContent='I UNDERSTAND';B.classList.add('pt-disc');};setTimeout(go,250);}
+{const brief=(tagT,title,lines,goT,then)=>{const tag=dlgEl.bf.querySelector('.bf-tag'),t0=tag.textContent,g0=dlgEl.bfGo.textContent;
+    showBrief(title,lines,()=>{tag.textContent=t0;dlgEl.bfGo.textContent=g0;if(then)then();});tag.textContent=tagT;dlgEl.bfGo.textContent=goT;};
+  const go=()=>{if(!dlgEl){setTimeout(go,100);return;}B.classList.add('pt-disc');const disc=()=>brief('NOTICE','Pre-alpha playtest',PT_DISCLAIMER,'I UNDERSTAND',()=>B.classList.remove('pt-disc'));
+    if(SOFT_GL)brief('WARNING','Graphics acceleration is off',PT_SOFTGL,'CONTINUE ANYWAY',()=>setTimeout(disc,250));else disc();};
+  setTimeout(go,250);}
 
 // ---------------- the ☰ menu, simplified ----------------
 const $m=id=>document.getElementById(id),menu=$m('menu'),closeMenu=()=>menu.classList.add('hidden');
@@ -9639,8 +9656,8 @@ const $m=id=>document.getElementById(id),menu=$m('menu'),closeMenu=()=>menu.clas
   const sec=document.createElement('section');sec.innerHTML='<h3>PLAYTEST</h3><button id="ptRoad">Roadmap</button><button id="ptFb" class="mprim">Send feedback</button>';menu.querySelector('.mcols').appendChild(sec);
   $m('ptRoad').onclick=()=>{closeMenu();openRoad();};$m('ptFb').onclick=()=>{closeMenu();openFb();};
   // graphics quality: one setting for resolution, shadows and FX
-  const Q={High:{pix:1.5,sh:true,fx:true},Medium:{pix:1,sh:false,fx:true},Low:{pix:.75,sh:false,fx:false}},names=Object.keys(Q);
-  let q=ls.get('ac.pt.gfx');if(!Q[q])q=isTouch?'Medium':'High';
+  const Q={High:{pix:1.5,sh:true,fx:true},Medium:{pix:1,sh:false,fx:true},Low:{pix:SOFT_GL?.5:.75,sh:false,fx:false}},names=Object.keys(Q);
+  let q=ls.get('ac.pt.gfx');if(!Q[q])q=SOFT_GL?'Low':isTouch?'Medium':'High';
   const apply=()=>{const o=Q[q];pixelCap=o.pix;shadowsOn=o.sh;fxOn=o.fx;gb.textContent='Graphics: '+q;updateHUD();};apply();
   gb.onclick=()=>{q=names[(names.indexOf(q)+1)%names.length];ls.set('ac.pt.gfx',q);apply();};
   // voice volume (CORA and the troops), on top of the level the owner set
@@ -9685,7 +9702,7 @@ FB.addEventListener('click',e=>{const s=e.target.closest('.pt-stars button');if(
 FB.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f){fb[f]=e.target.value;fbSave();}});
 const fbInfo=()=>{const fps=ST.t>0?Math.round(ST.frames/(ST.t/1000)):0,tut=ST.tutDone?'completed':ST.tutMax<0?'not played':ST.tutMax===0?'intro':'reached round '+Math.min(6,ST.tutMax);
   const ua=navigator.userAgent.replace(/\s+/g,' ').slice(0,180);
-  return `${VER} | tutorial ${tut} | skirmish rounds ${ST.skRounds} | ${innerWidth}x${innerHeight} @${(devicePixelRatio||1).toFixed(2)} | ${isTouch?'touch':'mouse'} | ~${fps} fps | graphics ${((document.getElementById('ptGfx')||{}).textContent||'').replace('Graphics: ','')} | ${ua}`;};
+  return `${VER} | tutorial ${tut} | skirmish rounds ${ST.skRounds} | ${innerWidth}x${innerHeight} @${(devicePixelRatio||1).toFixed(2)} | ${isTouch?'touch':'mouse'} | graphics card ${SOFT_GL?'OFF (software)':'on'} | ~${fps} fps | graphics ${((document.getElementById('ptGfx')||{}).textContent||'').replace('Graphics: ','')} | ${ua}`;};
 function openFb(){fbRender();FB.querySelector('.pt-info').textContent='Sent with it: the build, how far you got, your screen size, device type, browser and average frame rate. Nothing personal.';FB.querySelector('.pt-msg').textContent='';FB.classList.remove('hidden');}
 let sentAt=0;
 FB.querySelector('.pt-send').onclick=()=>{const msg=FB.querySelector('.pt-msg'),say=(t,c)=>{msg.textContent=t;msg.className='pt-msg '+(c||'');};
